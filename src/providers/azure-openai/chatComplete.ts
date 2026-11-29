@@ -1,5 +1,6 @@
-import { AZURE_OPEN_AI } from '../../globals';
+import { AZURE_OPEN_AI, CONTENT_TYPES } from '../../globals';
 import { OpenAIErrorResponseTransform } from '../openai/utils';
+import { generateErrorResponse } from '../utils';
 import {
   ChatCompletionResponse,
   ErrorResponse,
@@ -142,3 +143,51 @@ export const AzureOpenAIResponseTransform: (
 
   return response;
 };
+
+// Azure can send HTTP 400 with a terminal chat chunk instead of a JSON error.
+export async function azureChatStreamErrorResponse(upstream: Response) {
+  const body = await upstream.text();
+  for (const event of body.split(/\r?\n\r?\n/)) {
+    const data = event
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith('data:'))
+      .map((line) => line.slice(5).trimStart())
+      .join('\n');
+    if (!data || data === '[DONE]') continue;
+    let chunk;
+    try {
+      chunk = JSON.parse(data);
+    } catch {
+      continue;
+    }
+    const filtered =
+      Array.isArray(chunk?.choices) &&
+      chunk.choices.find(
+        (choice: { finish_reason?: string }) =>
+          choice?.finish_reason === 'content_filter'
+      );
+    if (!chunk?.error && !filtered) continue;
+
+    const responseJson = generateErrorResponse(
+      chunk.error ??
+        filtered.content_filter_results?.error ?? {
+          code: 'content_filter',
+          message: 'Response blocked by the Azure content filter.',
+        },
+      AZURE_OPEN_AI
+    );
+    const headers = new Headers(upstream.headers);
+    headers.set('content-type', CONTENT_TYPES.APPLICATION_JSON);
+    headers.delete('content-length');
+    return {
+      response: new Response(JSON.stringify(responseJson), {
+        status: upstream.status,
+        statusText: upstream.statusText,
+        headers,
+      }),
+      responseJson,
+      originalResponseJson: chunk,
+    };
+  }
+  return { response: new Response(body, upstream), responseJson: null };
+}

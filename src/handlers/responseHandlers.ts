@@ -1,6 +1,7 @@
 import { Context } from 'hono';
-import { CONTENT_TYPES } from '../globals';
+import { AZURE_OPEN_AI, CONTENT_TYPES } from '../globals';
 import Providers from '../providers';
+import { azureChatStreamErrorResponse } from '../providers/azure-openai/chatComplete';
 import { OpenAIChatCompleteJSONToStreamResponseTransform } from '../providers/openai/chatComplete';
 import { OpenAICompleteJSONToStreamResponseTransform } from '../providers/openai/complete';
 import { Options, Params } from '../types/requestBody';
@@ -163,6 +164,15 @@ export async function responseHandler(
       response: new Response(response.body, response),
       responseJson: null,
     };
+  }
+
+  if (
+    provider === AZURE_OPEN_AI &&
+    responseTransformer === 'chatComplete' &&
+    response.status === 400 &&
+    responseContentType?.startsWith(CONTENT_TYPES.EVENT_STREAM)
+  ) {
+    return azureChatStreamErrorResponse(response);
   }
 
   const nonStreamingResponse = await handleNonStreamingMode(
