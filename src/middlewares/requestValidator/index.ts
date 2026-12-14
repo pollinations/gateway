@@ -33,6 +33,8 @@ const BLOCKED_HOSTS = [
   'metadata', // Kubernetes metadata
   'metadata.azure.com', // Azure instance metadata
   'instance-data', // AWS instance metadata alt
+  'pollinations.ai', // our own zones
+  'myceli.ai',
 ];
 
 // Blocked TLDs for SSRF protection
@@ -48,6 +50,8 @@ const BLOCKED_TLDS = [
   '.invalid',
   '.onion',
   '.localhost',
+  '.pollinations.ai',
+  '.myceli.ai',
 ];
 
 // Parse allowed custom hosts from environment variable

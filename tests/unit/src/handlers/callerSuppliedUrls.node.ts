@@ -1,62 +1,85 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { GatewayError } from '../../../../src/errors/GatewayError';
-import { constructConfigFromRequestHeaders } from '../../../../src/handlers/handlerUtils';
-import { HooksManager } from '../../../../src/middlewares/hooks';
-import { HookObject, HookType } from '../../../../src/middlewares/hooks/types';
-import HuggingfaceAPIConfig from '../../../../src/providers/huggingface/api';
+import app from '../../../../src/index';
 
-it('ignores Hugging Face base URL overrides', () => {
-  const fromHeader = constructConfigFromRequestHeaders({
-    'x-portkey-provider': 'huggingface',
-    'x-portkey-huggingface-base-url': 'https://example.com',
+const fetched: string[] = [];
+globalThis.fetch = (async (input: RequestInfo | URL) => {
+  fetched.push(String(input instanceof Request ? input.url : input));
+  return Response.json({});
+}) as typeof fetch;
+
+const send = async (headers: Record<string, string>, path = 'chat') => {
+  fetched.length = 0;
+  const response = await app.request(`/v1/${path}/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify({
+      model: 'm',
+      messages: [{ role: 'user', content: 'hi' }],
+    }),
   });
-  const fromConfig = constructConfigFromRequestHeaders({
-    'x-portkey-config': JSON.stringify({
+  return { status: response.status, fetched: [...fetched] };
+};
+const config = (value: object) => ({
+  'x-portkey-config': JSON.stringify({ api_key: 'k', ...value }),
+});
+const hook = {
+  type: 'guardrail',
+  id: 'h',
+  checks: [
+    { id: 'default.log', parameters: { logURL: 'https://example.com' } },
+  ],
+};
+const refused = { status: 400, fetched: [] };
+
+it('sends Hugging Face requests only to Hugging Face', async () => {
+  for (const headers of [
+    {
+      'x-portkey-provider': 'huggingface',
+      'x-portkey-huggingface-base-url': 'https://example.com',
+    },
+    config({
       provider: 'huggingface',
       huggingface_base_url: 'https://example.com',
     }),
-  });
-  for (const providerOptions of [fromHeader, fromConfig]) {
-    const args = {
-      providerOptions,
-      fn: 'chatComplete',
-      gatewayRequestBodyJSON: { model: 'm' },
-    } as any;
-    assert.equal(
-      `${HuggingfaceAPIConfig.getBaseURL(args)}${HuggingfaceAPIConfig.getEndpoint(args)}`,
-      'https://api-inference.huggingface.co/models/m/v1/chat/completions'
-    );
+  ]) {
+    const { fetched } = await send(headers);
+    assert.deepEqual(fetched, [
+      'https://api-inference.huggingface.co/models/m/v1/chat/completions',
+    ]);
   }
 });
 
-it('refuses caller-supplied hooks before any plugin runs', () => {
-  const hook: HookObject = {
-    type: HookType.GUARDRAIL,
-    id: 'h',
-    eventType: 'beforeRequestHook',
-    checks: [{ id: 'default.log', parameters: {} }],
-  };
-  const span = (before: HookObject[], after: HookObject[]) =>
-    new HooksManager().createSpan(
-      {},
-      {},
-      'openai',
-      false,
-      before,
-      after,
-      null,
-      'chatComplete',
-      {}
-    );
-  for (const [before, after] of [
-    [[hook], []],
-    [[], [{ ...hook, eventType: 'afterRequestHook' as const }]],
-  ]) {
-    assert.throws(
-      () => span(before, after),
-      (error) => error instanceof GatewayError && error.status === 400
-    );
-  }
-  assert.ok(span([], []).id);
+it('refuses hooks and guardrails before any plugin runs', async () => {
+  assert.deepEqual(
+    await send(config({ provider: 'openai', before_request_hooks: [hook] })),
+    refused
+  );
+  assert.deepEqual(
+    await send({
+      'x-portkey-provider': 'openai',
+      'x-portkey-default-input-guardrails': JSON.stringify([hook]),
+    }),
+    refused
+  );
+});
+
+it('refuses our own zones as custom hosts on every route', async () => {
+  const ownZone = 'https://gen.pollinations.ai';
+  assert.deepEqual(
+    await send(
+      { 'x-portkey-provider': 'openai', 'x-portkey-custom-host': ownZone },
+      'proxy/chat'
+    ),
+    refused
+  );
+  assert.deepEqual(
+    await send(config({ provider: 'openai', customHost: ownZone })),
+    refused
+  );
+  const { fetched } = await send({
+    'x-portkey-provider': 'openai',
+    'x-portkey-custom-host': 'https://openrouter.ai/api/v1',
+  });
+  assert.deepEqual(fetched, ['https://openrouter.ai/api/v1/chat/completions']);
 });
