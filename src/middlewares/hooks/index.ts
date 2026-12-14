@@ -13,6 +13,7 @@ import {
 } from './types';
 import { plugins } from '../../../plugins';
 import { Context } from 'hono';
+import { GatewayError } from '../../errors/GatewayError';
 import { HOOKS_EVENT_TYPE_PRESETS } from './globals';
 
 export class HookSpan {
@@ -218,6 +219,10 @@ export class HooksManager {
     requestType: string,
     requestHeaders: Record<string, string>
   ): HookSpan {
+    if (beforeRequestHooks.length || afterRequestHooks.length) {
+      throw new GatewayError('Request hooks and guardrails are disabled', 400);
+    }
+
     const span = new HookSpan(
       requestParams,
       metadata,
