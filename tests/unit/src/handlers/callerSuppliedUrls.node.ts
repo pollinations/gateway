@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import { Hono } from 'hono';
 import app from '../../../../src/index';
+import { realTimeHandler } from '../../../../src/handlers/realtimeHandler';
 
 const fetched: string[] = [];
 globalThis.fetch = (async (input: RequestInfo | URL) => {
@@ -77,6 +79,13 @@ it('refuses our own zones as custom hosts on every route', async () => {
     await send(config({ provider: 'openai', customHost: ownZone })),
     refused
   );
+  // Realtime is registered only on Workers, so mount its handler directly.
+  const realtime = await new Hono()
+    .get('/v1/realtime', realTimeHandler)
+    .request('/v1/realtime', {
+      headers: config({ provider: 'ollama', custom_host: ownZone }),
+    });
+  assert.equal(realtime.status, 400);
   const { fetched } = await send({
     'x-portkey-provider': 'openai',
     'x-portkey-custom-host': 'https://openrouter.ai/api/v1',

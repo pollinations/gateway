@@ -9,6 +9,7 @@ import {
   getURLForOutgoingConnection,
 } from './websocketUtils';
 import { RealtimeLlmEventParser } from '../services/realtimeLlmEventParser';
+import { isValidCustomHost } from '../middlewares/requestValidator';
 
 const getOutgoingWebSocket = async (url: string, options: RequestInit) => {
   let outgoingWebSocket: WebSocket | null = null;
@@ -34,6 +35,10 @@ export async function realTimeHandler(c: Context): Promise<Response> {
     const providerOptions = constructConfigFromRequestHeaders(
       requestHeaders
     ) as Options;
+    const { customHost } = providerOptions;
+    if (customHost && !isValidCustomHost(customHost, c)) {
+      return c.json({ status: 'failure', message: 'Invalid custom host' }, 400);
+    }
     const provider = providerOptions.provider ?? '';
     const apiConfig: ProviderAPIConfig = Providers[provider].api;
     const url = getURLForOutgoingConnection(

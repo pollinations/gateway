@@ -96,13 +96,11 @@ export class ProviderContext {
 
   async getFullURL(context: RequestContext): Promise<string> {
     // Config customHost does not pass through the header check.
-    if (
-      context.customHost &&
-      !isValidCustomHost(context.customHost, context.honoContext)
-    ) {
+    const { customHost } = context;
+    if (customHost && !isValidCustomHost(customHost, context.honoContext)) {
       throw new GatewayError('Invalid custom host', 400);
     }
-    const baseURL = context.customHost || (await this.getBaseURL(context));
+    const baseURL = customHost || (await this.getBaseURL(context));
     let url: string;
     if (context.endpoint === 'proxy') {
       url = this.getProxyPath(context, baseURL);

@@ -277,7 +277,7 @@ app.post('/v1/prompts/*', requestValidator, (c) => {
 
 // WebSocket route
 if (runtime === 'workerd') {
-  app.get('/v1/realtime', requestValidator, realTimeHandler);
+  app.get('/v1/realtime', realTimeHandler);
 }
 
 // Support the /v1 proxy endpoint after all defined endpoints so this does not interfere.
