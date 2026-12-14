@@ -5,10 +5,10 @@ import app from '../../../../src/index';
 import { realTimeHandler } from '../../../../src/handlers/realtimeHandler';
 
 const fetched: string[] = [];
-globalThis.fetch = (async (input: RequestInfo | URL) => {
+globalThis.fetch = async (input) => {
   fetched.push(String(input instanceof Request ? input.url : input));
   return Response.json({});
-}) as typeof fetch;
+};
 
 const send = async (headers: Record<string, string>, path = 'chat') => {
   fetched.length = 0;
