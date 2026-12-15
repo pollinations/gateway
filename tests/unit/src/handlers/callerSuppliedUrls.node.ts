@@ -86,6 +86,13 @@ it('refuses our own zones as custom hosts on every route', async () => {
       headers: config({ provider: 'ollama', custom_host: ownZone }),
     });
   assert.equal(realtime.status, 400);
+  assert.deepEqual(
+    await send({
+      'x-portkey-provider': 'openai',
+      'x-portkey-custom-host': 'http://localhost:6379',
+    }),
+    refused
+  );
   const { fetched } = await send({
     'x-portkey-provider': 'openai',
     'x-portkey-custom-host': 'https://openrouter.ai/api/v1',
