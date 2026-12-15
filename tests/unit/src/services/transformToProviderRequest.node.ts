@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  ANTHROPIC,
   AZURE_OPEN_AI,
   BEDROCK,
   GOOGLE_VERTEX_AI,
@@ -60,7 +61,7 @@ describe('explicit chat parameters', () => {
   });
 });
 
-describe('Claude Converse parameters', () => {
+describe('Claude output parameters', () => {
   const model = 'us.anthropic.claude-sonnet-4-6';
   const json_schema = {
     name: 'answer',
@@ -73,6 +74,47 @@ describe('Claude Converse parameters', () => {
       additionalProperties: false,
     },
   };
+
+  it('maps Chat schema and effort together for direct Anthropic', () => {
+    const params = {
+      model: 'claude-opus-4-6',
+      output_config: { effort: 'low' },
+      response_format: { type: 'json_schema', json_schema },
+    } as const;
+    const request = chatRequest(ANTHROPIC, params);
+    assert.deepEqual(request.output_config, {
+      effort: 'low',
+      format: { type: 'json_schema', schema: json_schema.schema },
+    });
+    assert.equal('response_format' in request, false);
+  });
+
+  it('keeps standalone schema or effort and omits unused output settings', () => {
+    const params = {
+      model: 'claude-opus-4-7',
+      output_config: { effort: 'high' },
+    };
+    assert.deepEqual(chatRequest(ANTHROPIC, params).output_config, {
+      effort: 'high',
+    });
+    const haiku = { model: 'claude-haiku-4-5-20251001' };
+    const request = chatRequest(ANTHROPIC, {
+      ...haiku,
+      response_format: { type: 'json_schema', json_schema },
+    });
+    assert.deepEqual(request.output_config, {
+      format: { type: 'json_schema', schema: json_schema.schema },
+    });
+    assert.equal('output_config' in chatRequest(ANTHROPIC, haiku), false);
+    assert.equal(
+      'output_config' in
+        chatRequest(ANTHROPIC, {
+          ...haiku,
+          response_format: { type: 'text' },
+        }),
+      false
+    );
+  });
 
   it('maps JSON schema to the Converse output format, not native response_format', () => {
     const params: Params = {
