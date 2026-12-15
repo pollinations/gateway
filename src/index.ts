@@ -280,12 +280,6 @@ if (runtime === 'workerd') {
   app.get('/v1/realtime', realTimeHandler);
 }
 
-/**
- * @deprecated
- * Support the /v1 proxy endpoint
- */
-app.post('/v1/proxy/*', proxyHandler);
-
 // Support the /v1 proxy endpoint after all defined endpoints so this does not interfere.
 app.post('/v1/*', requestValidator, proxyHandler);
 

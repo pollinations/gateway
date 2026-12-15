@@ -10,7 +10,6 @@ import {
   AZURE_AI_INFERENCE,
   ANTHROPIC,
   CONTENT_TYPES,
-  HUGGING_FACE,
   STABILITY_AI,
   SAGEMAKER,
   FIREWORKS_AI,
@@ -946,10 +945,6 @@ export function constructConfigFromRequestHeaders(
       requestHeaders[`openai-beta`],
   };
 
-  const huggingfaceConfig = {
-    huggingfaceBaseUrl: requestHeaders[`x-${POWERED_BY}-huggingface-base-url`],
-  };
-
   const vertexConfig: Record<string, any> = {
     vertexProjectId: requestHeaders[`x-${POWERED_BY}-vertex-project-id`],
     vertexRegion: requestHeaders[`x-${POWERED_BY}-vertex-region`],
@@ -1074,13 +1069,6 @@ export function constructConfigFromRequestHeaders(
         };
       }
 
-      if (parsedConfigJson.provider === HUGGING_FACE) {
-        parsedConfigJson = {
-          ...parsedConfigJson,
-          ...huggingfaceConfig,
-        };
-      }
-
       if (parsedConfigJson.provider === GOOGLE_VERTEX_AI) {
         parsedConfigJson = {
           ...parsedConfigJson,
@@ -1166,8 +1154,6 @@ export function constructConfigFromRequestHeaders(
     ...(requestHeaders[`x-${POWERED_BY}-provider`] === OPEN_AI && openAiConfig),
     ...(requestHeaders[`x-${POWERED_BY}-provider`] === ANTHROPIC &&
       anthropicConfig),
-    ...(requestHeaders[`x-${POWERED_BY}-provider`] === HUGGING_FACE &&
-      huggingfaceConfig),
     mistralFimCompletion:
       requestHeaders[`x-${POWERED_BY}-mistral-fim-completion`],
     ...(requestHeaders[`x-${POWERED_BY}-provider`] === STABILITY_AI &&

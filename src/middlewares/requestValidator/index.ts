@@ -33,6 +33,9 @@ const BLOCKED_HOSTS = [
   'metadata', // Kubernetes metadata
   'metadata.azure.com', // Azure instance metadata
   'instance-data', // AWS instance metadata alt
+  'localhost', // local dev opts in through TRUSTED_CUSTOM_HOSTS
+  'pollinations.ai', // our own zones
+  'myceli.ai',
 ];
 
 // Blocked TLDs for SSRF protection
@@ -48,6 +51,8 @@ const BLOCKED_TLDS = [
   '.invalid',
   '.onion',
   '.localhost',
+  '.pollinations.ai',
+  '.myceli.ai',
 ];
 
 // Parse allowed custom hosts from environment variable
@@ -55,8 +60,8 @@ const BLOCKED_TLDS = [
 const TRUSTED_CUSTOM_HOSTS = (c?: Context) => {
   const envVar = Environment(c)?.TRUSTED_CUSTOM_HOSTS;
   if (!envVar) {
-    // Default allowed hosts for local development
-    return new Set(['localhost', '127.0.0.1', '::1', 'host.docker.internal']);
+    // Local development opts in through TRUSTED_CUSTOM_HOSTS
+    return new Set<string>();
   }
   return new Set(
     envVar

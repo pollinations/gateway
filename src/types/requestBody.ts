@@ -115,9 +115,6 @@ export interface Options {
   stabilityClientUserId?: string;
   stabilityClientVersion?: string;
 
-  /** Hugging Face specific */
-  huggingfaceBaseUrl?: string;
-
   /** Google Vertex AI specific */
   vertexRegion?: string;
   vertexProjectId?: string;
