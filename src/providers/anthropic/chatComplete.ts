@@ -265,7 +265,26 @@ const transformAndAppendFileContentItem = (
   }
 };
 
+// Both Chat fields map to one Messages object. Keep effort and format together
+// when the gateway processes the second field.
+const outputConfig = {
+  param: 'output_config',
+  transform: (params: Params & { output_config?: { effort?: string } }) => {
+    const effort = params.output_config?.effort;
+    const format = params.response_format;
+    if (format?.type === 'json_schema') {
+      return {
+        effort,
+        format: { type: 'json_schema', schema: format.json_schema?.schema },
+      };
+    }
+    if (effort !== undefined) return { effort };
+  },
+};
+
 export const AnthropicChatCompleteConfig: ProviderConfig = {
+  output_config: outputConfig,
+  response_format: outputConfig,
   model: {
     param: 'model',
     default: 'claude-2.1',
