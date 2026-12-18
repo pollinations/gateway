@@ -11,6 +11,25 @@ import { ANTHROPIC, AZURE_OPEN_AI } from '../../globals';
 import { GatewayError } from '../../errors/GatewayError';
 import { isValidCustomHost } from '../../middlewares/requestValidator';
 
+// The only upstreams Pollinations gen calls through this gateway. Any other
+// host, however a header or config builds it, would make the gateway an open
+// relay. Add a host here when gen routes a new provider through the gateway.
+const ALLOWED_UPSTREAM_HOSTS = [
+  /^api\.openai\.com$/,
+  /^api\.anthropic\.com$/,
+  /^generativelanguage\.googleapis\.com$/,
+  /^([a-z0-9-]+-)?aiplatform\.googleapis\.com$/,
+  /^[a-z0-9-]+\.openai\.azure\.com$/,
+  /^bedrock-runtime\.[a-z0-9-]+\.amazonaws\.com$/,
+  /^api\.fireworks\.ai$/,
+  /^api\.deepinfra\.com$/,
+  /^api\.inferenceport\.ai$/,
+  /^api\.mistral\.ai$/,
+  /^ai-gateway\.vercel\.sh$/,
+  /^api\.perplexity\.ai$/,
+  /^oai\.endpoints\.kepler\.ai\.cloud\.ovh\.net$/,
+];
+
 export class ProviderContext {
   constructor(private provider: string) {
     if (!Providers[provider]) {
@@ -100,6 +119,11 @@ export class ProviderContext {
     if (customHost && !isValidCustomHost(customHost, context.honoContext)) {
       throw new GatewayError('Invalid custom host', 400);
     }
+    // Bedrock builds hosts from the region and may fetch before returning.
+    const { awsRegion } = context.providerOption;
+    if (awsRegion && !/^[a-z0-9-]+$/.test(awsRegion)) {
+      throw new GatewayError('Invalid AWS region', 400);
+    }
     const baseURL = customHost || (await this.getBaseURL(context));
     let url: string;
     if (context.endpoint === 'proxy') {
@@ -109,6 +133,15 @@ export class ProviderContext {
       url = `${baseURL}${endpointPath}`;
     }
 
+    const { hostname, username, password, protocol } = new URL(url);
+    if (
+      protocol !== 'https:' ||
+      username ||
+      password ||
+      !ALLOWED_UPSTREAM_HOSTS.some((host) => host.test(hostname))
+    ) {
+      throw new GatewayError('Upstream host not allowed', 400);
+    }
     return url;
   }
 
