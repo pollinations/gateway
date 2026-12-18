@@ -46,6 +46,18 @@ import { createCacheBackendsRedis } from './shared/services/cache';
 const app = new Hono();
 const runtime = getRuntimeKey();
 
+// Pollinations gen is the only caller and sends only chat completions; every
+// other route would turn the public gateway into a relay.
+app.use('*', async (c, next) => {
+  if (
+    c.req.path === '/' ||
+    (c.req.method === 'POST' && c.req.path === '/v1/chat/completions')
+  ) {
+    return next();
+  }
+  return c.notFound();
+});
+
 if (runtime === 'node' && process.env.REDIS_CONNECTION_STRING) {
   createCacheBackendsRedis(process.env.REDIS_CONNECTION_STRING);
 }

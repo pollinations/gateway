@@ -34,22 +34,74 @@ const hook = {
 };
 const refused = { status: 400, fetched: [] };
 
-it('sends Hugging Face requests only to Hugging Face', async () => {
+it('sends chat completions only to the providers gen uses', async () => {
+  for (const headers of [
+    // An external custom host, in a header or a config
+    {
+      'x-portkey-provider': 'openai',
+      'x-portkey-custom-host': 'https://example.com/v1',
+    },
+    config({ provider: 'openai', custom_host: 'https://example.com/v1' }),
+    // A host smuggled through an Azure resource name or an AWS region
+    {
+      'x-portkey-provider': 'azure-openai',
+      'x-portkey-azure-resource-name': 'example.com/x#',
+      'x-portkey-azure-deployment-id': 'd',
+      'x-portkey-azure-api-version': 'v',
+    },
+    {
+      'x-portkey-provider': 'bedrock',
+      'x-portkey-aws-region': 'x@example.com/',
+      'x-portkey-aws-access-key-id': 'a',
+      'x-portkey-aws-secret-access-key': 's',
+    },
+    // Providers gen does not route through the gateway
+    { 'x-portkey-provider': 'huggingface' },
+    {
+      'x-portkey-provider': 'ollama',
+      'x-portkey-custom-host': 'https://example.com',
+    },
+  ]) {
+    assert.deepEqual(await send(headers), refused, JSON.stringify(headers));
+  }
+  const allowed: string[] = [];
   for (const headers of [
     {
-      'x-portkey-provider': 'huggingface',
-      'x-portkey-huggingface-base-url': 'https://example.com',
+      'x-portkey-provider': 'openai',
+      'x-portkey-custom-host': 'https://api.mistral.ai/v1',
     },
-    config({
-      provider: 'huggingface',
-      huggingface_base_url: 'https://example.com',
-    }),
+    {
+      'x-portkey-provider': 'azure-openai',
+      'x-portkey-azure-resource-name': 'myceli',
+      'x-portkey-azure-deployment-id': 'd',
+      'x-portkey-azure-api-version': 'v',
+    },
+    {
+      'x-portkey-provider': 'bedrock',
+      'x-portkey-aws-region': 'us-east-1',
+      'x-portkey-aws-access-key-id': 'a',
+      'x-portkey-aws-secret-access-key': 's',
+    },
   ]) {
-    const { fetched } = await send(headers);
-    assert.deepEqual(fetched, [
-      'https://api-inference.huggingface.co/models/m/v1/chat/completions',
-    ]);
+    allowed.push(new URL((await send(headers)).fetched[0]).host);
   }
+  assert.deepEqual(allowed, [
+    'api.mistral.ai',
+    'myceli.openai.azure.com',
+    'bedrock-runtime.us-east-1.amazonaws.com',
+  ]);
+});
+
+it('serves only chat completions', async () => {
+  assert.deepEqual(
+    await send({ 'x-portkey-provider': 'openai' }, 'proxy/chat'),
+    {
+      status: 404,
+      fetched: [],
+    }
+  );
+  const embeddings = await app.request('/v1/embeddings', { method: 'POST' });
+  assert.equal(embeddings.status, 404);
 });
 
 it('refuses hooks and guardrails before any plugin runs', async () => {
@@ -66,13 +118,13 @@ it('refuses hooks and guardrails before any plugin runs', async () => {
   );
 });
 
-it('refuses our own zones as custom hosts on every route', async () => {
+it('refuses our own zones as custom hosts', async () => {
   const ownZone = 'https://gen.pollinations.ai';
   assert.deepEqual(
-    await send(
-      { 'x-portkey-provider': 'openai', 'x-portkey-custom-host': ownZone },
-      'proxy/chat'
-    ),
+    await send({
+      'x-portkey-provider': 'openai',
+      'x-portkey-custom-host': ownZone,
+    }),
     refused
   );
   assert.deepEqual(
@@ -93,9 +145,4 @@ it('refuses our own zones as custom hosts on every route', async () => {
     }),
     refused
   );
-  const { fetched } = await send({
-    'x-portkey-provider': 'openai',
-    'x-portkey-custom-host': 'https://openrouter.ai/api/v1',
-  });
-  assert.deepEqual(fetched, ['https://openrouter.ai/api/v1/chat/completions']);
 });
