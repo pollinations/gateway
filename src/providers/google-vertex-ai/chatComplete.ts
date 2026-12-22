@@ -627,6 +627,7 @@ export const GoogleChatCompleteResponseTransform: (
             ),
             logprobs,
             ...(!strictOpenAiCompliance && {
+              native_finish_reason: generation.finishReason,
               safetyRatings: generation.safetyRatings,
             }),
             ...(!strictOpenAiCompliance && generation.groundingMetadata
@@ -874,6 +875,7 @@ export const GoogleChatCompleteStreamChunkTransform: (
           index: index,
           finish_reason: finishReason,
           ...(!strictOpenAiCompliance && {
+            native_finish_reason: generation.finishReason,
             safetyRatings: generation.safetyRatings,
           }),
           ...(!strictOpenAiCompliance && generation.groundingMetadata

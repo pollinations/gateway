@@ -161,6 +161,32 @@ describe.each([
   }
 );
 
+it('keeps the native Vertex finish reason next to the OpenAI one', () => {
+  const payload = {
+    candidates: [
+      { content: { role: 'model' }, finishReason: 'MALFORMED_FUNCTION_CALL' },
+    ],
+    usageMetadata: { promptTokenCount: 5, totalTokenCount: 5 },
+  };
+  const choices = (strict: boolean) => [
+    (vertexResponse(payload as any, 200, new Headers(), strict) as any)
+      .choices[0],
+    JSON.parse(
+      vertexStream(JSON.stringify(payload), 'test', {}, strict).slice(6)
+    ).choices[0],
+  ];
+  for (const choice of choices(false)) {
+    expect(choice).toMatchObject({
+      finish_reason: 'stop',
+      native_finish_reason: 'MALFORMED_FUNCTION_CALL',
+    });
+  }
+  for (const choice of choices(true)) {
+    expect(choice.finish_reason).toBe('stop');
+    expect(choice).not.toHaveProperty('native_finish_reason');
+  }
+});
+
 it('preserves Vertex prompt-block errors across fragmented SSE transport', async () => {
   const bytes = new TextEncoder().encode(
     'data: ' +
